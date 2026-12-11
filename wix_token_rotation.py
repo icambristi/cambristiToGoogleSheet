@@ -167,5 +167,6 @@ def ensure_valid_token(today: datetime.date | None = None) -> None:
             days = cfg["wixAPI"].get("tokenDuration")
             if days and _is_expired(cfg["wixAPI"]["token"], today):
                 _rotate(cfg, path, int(days), today)
-    except (TokenRotationError, requests.RequestException, OSError, KeyError) as e:
+    except (TokenRotationError, requests.RequestException, OSError, KeyError,
+            ValueError, TypeError) as e:
         log.error(f"WIX token rotation skipped: {e}")

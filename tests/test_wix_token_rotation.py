@@ -162,3 +162,10 @@ def test_unreachable_endpoint_is_not_fatal(vault, monkeypatch):
     monkeypatch.setattr(rot.requests, "get", MagicMock(side_effect=rot.requests.ConnectionError("down")))
     rot.ensure_valid_token(TODAY)
     assert _load(path)["token"] == "old"
+
+
+def test_invalid_token_duration_is_not_fatal(vault):
+    server = FakeWix("old")
+    path = vault({"token": "old", "tokenDuration": "thirty"}, server)
+    rot.ensure_valid_token(TODAY)
+    assert _load(path)["token"] == "old"
