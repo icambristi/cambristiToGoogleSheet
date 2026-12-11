@@ -15,10 +15,8 @@ TODAY = datetime.date(2026, 12, 11)
 class FakeWix:
     """In-memory WIX secrets endpoint accepting current and previous token."""
 
-    def __init__(self, current, previous=None, expires=None):
+    def __init__(self, current, previous=None):
         self.store = {rot.CURRENT_KEY: current, rot.PREVIOUS_KEY: previous}
-        if expires:
-            self.store[rot.EXPIRES_KEY] = expires
         self.fail_put = set()
 
     def _auth(self, headers):
@@ -57,32 +55,52 @@ def _load(path):
     return yaml.safe_load(path.read_text())["wixAPI"]
 
 
+EXPIRED = "2026-12-01.expiredrandom"
+VALID = "2026-12-20.validrandom"
+
+
+def test_token_expiry_parsing():
+    assert rot.token_expiry("2027-01-10.abc") == datetime.date(2027, 1, 10)
+    assert rot.token_expiry("abc-def_ghi") is None
+    assert rot.token_expiry("notadate.abc") is None
+    token = rot.make_token(datetime.date(2027, 1, 10))
+    assert token.startswith("2027-01-10.") and len(token) >= 50
+    assert rot.token_expiry(token) == datetime.date(2027, 1, 10)
+
+
 def test_rotates_when_expired(vault):
-    server = FakeWix("old")
-    path = vault({"token": "old", "tokenDuration": 30, "tokenExpires": "2026-12-01"}, server)
+    server = FakeWix(EXPIRED)
+    path = vault({"token": EXPIRED, "tokenDuration": 30}, server)
     rot.ensure_valid_token(TODAY)
     w = _load(path)
-    assert w["token"] not in ("old",) and len(w["token"]) >= 40
-    assert w["tokenExpires"] == "2027-01-10"
+    assert w["token"].startswith("2027-01-10.")
+    assert "tokenExpires" not in w
     assert server.store[rot.CURRENT_KEY] == w["token"]
-    assert server.store[rot.PREVIOUS_KEY] == "old"
-    assert server.store[rot.EXPIRES_KEY] == "2027-01-10"
+    assert server.store[rot.PREVIOUS_KEY] == EXPIRED
     assert getSecrets._config["wixAPI"]["token"] == w["token"]
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 
-def test_rotates_when_no_expiry_known(vault):
+def test_rotates_on_expiry_day(vault):
+    token = "2026-12-11.random"
+    server = FakeWix(token)
+    path = vault({"token": token, "tokenDuration": 30}, server)
+    rot.ensure_valid_token(TODAY)
+    assert _load(path)["token"].startswith("2027-01-10.")
+
+
+def test_rotates_legacy_token_without_date(vault):
     server = FakeWix("old")
     path = vault({"token": "old", "tokenDuration": 10}, server)
     rot.ensure_valid_token(TODAY)
-    assert _load(path)["token"] != "old"
+    assert _load(path)["token"].startswith("2026-12-21.")
 
 
 def test_no_rotation_before_expiry(vault):
-    server = FakeWix("old")
-    path = vault({"token": "old", "tokenDuration": 30, "tokenExpires": "2026-12-20"}, server)
+    server = FakeWix(VALID)
+    path = vault({"token": VALID, "tokenDuration": 30}, server)
     rot.ensure_valid_token(TODAY)
-    assert _load(path)["token"] == "old"
+    assert _load(path)["token"] == VALID
     assert server.store[rot.PREVIOUS_KEY] is None
 
 
@@ -94,13 +112,18 @@ def test_non_rotator_never_rotates(vault):
 
 
 def test_non_rotator_syncs_new_token(vault):
-    server = FakeWix("new", previous="old", expires="2027-01-10")
-    path = vault({"token": "old"}, server)
+    server = FakeWix(VALID, previous=EXPIRED)
+    path = vault({"token": EXPIRED}, server)
     rot.ensure_valid_token(TODAY)
-    w = _load(path)
-    assert w["token"] == "new"
-    assert w["tokenExpires"] == "2027-01-10"
-    assert getSecrets._config["wixAPI"]["token"] == "new"
+    assert _load(path)["token"] == VALID
+    assert getSecrets._config["wixAPI"]["token"] == VALID
+
+
+def test_drops_legacy_token_expires_key(vault):
+    server = FakeWix(VALID)
+    path = vault({"token": VALID, "tokenExpires": "2026-12-20"}, server)
+    rot.ensure_valid_token(TODAY)
+    assert "tokenExpires" not in _load(path)
 
 
 def test_failed_current_put_keeps_old_token(vault):

@@ -4,8 +4,12 @@ Rotation of the WIX API token stored in vault.yml under wixAPI:token.
 Remote layout (WIX secrets, reached through wixAPI:url + wixAPI:uri):
     dbMemberToken          current token
     dbMembersToken2        previous token (still accepted by the endpoint)
-    dbMemberTokenExpires   ISO expiry date of the current token (informational
-                           until the WIX endpoint enforces it)
+
+Token format: "<YYYY-MM-DD>.<random>", the ISO expiry date followed by a dot
+and secrets.token_urlsafe(32) (which never contains a dot). The endpoint
+compares the whole token for equality, so the date cannot be altered without
+invalidating the token; it can enforce expiry by parsing the prefix.
+A token without a date prefix (legacy) counts as expired.
 
 Several clients may share one token (e.g. laptop and Docker host). Only a
 client whose vault.yml holds wixAPI:tokenDuration (days) rotates the token;
@@ -31,7 +35,6 @@ import yaml
 
 CURRENT_KEY = "dbMemberToken"
 PREVIOUS_KEY = "dbMembersToken2"
-EXPIRES_KEY = "dbMemberTokenExpires"
 TIMEOUT = 30
 
 log = logging.getLogger(__name__)
@@ -91,17 +94,26 @@ def _load_local(path: str) -> dict:
 def _apply_in_memory(cfg: dict) -> None:
     """Keep getSecrets' cached config in step with the file."""
     getSecrets._config["wixAPI"]["token"] = cfg["wixAPI"]["token"]
-    if "tokenExpires" in cfg["wixAPI"]:
-        getSecrets._config["wixAPI"]["tokenExpires"] = cfg["wixAPI"]["tokenExpires"]
 
 
-def _is_expired(w: dict, today: datetime.date) -> bool:
-    expires = w.get("tokenExpires")
-    if not expires:
-        return True  # unknown age: rotate
-    if isinstance(expires, str):
-        expires = datetime.date.fromisoformat(expires)
-    return today >= expires
+def make_token(expires: datetime.date) -> str:
+    return f"{expires.isoformat()}.{secrets.token_urlsafe(32)}"
+
+
+def token_expiry(token: str) -> datetime.date | None:
+    """Expiry date embedded in the token, or None for a legacy token."""
+    prefix, sep, _ = token.partition(".")
+    if not sep:
+        return None
+    try:
+        return datetime.date.fromisoformat(prefix)
+    except ValueError:
+        return None
+
+
+def _is_expired(token: str, today: datetime.date) -> bool:
+    expires = token_expiry(token)
+    return expires is None or today >= expires
 
 
 def _sync(cfg: dict, path: str) -> bool:
@@ -111,10 +123,6 @@ def _sync(cfg: dict, path: str) -> bool:
     if remote == local:
         return False
     cfg["wixAPI"]["token"] = remote
-    try:
-        cfg["wixAPI"]["tokenExpires"] = _get_remote(cfg, remote, EXPIRES_KEY)
-    except TokenRotationError:
-        cfg["wixAPI"].pop("tokenExpires", None)
     _save_local(cfg, path)
     log.info("WIX token synced from remote")
     return True
@@ -123,8 +131,8 @@ def _sync(cfg: dict, path: str) -> bool:
 def _rotate(cfg: dict, path: str, days: int, today: datetime.date) -> None:
     w = cfg["wixAPI"]
     old = w["token"]
-    new = secrets.token_urlsafe(32)
-    expires = (today + datetime.timedelta(days=days)).isoformat()
+    expires = today + datetime.timedelta(days=days)
+    new = make_token(expires)
 
     # Order matters: the old token stays valid as previous until the very end,
     # so a crash at any point leaves the local file with a working token.
@@ -132,15 +140,10 @@ def _rotate(cfg: dict, path: str, days: int, today: datetime.date) -> None:
     _put_remote(cfg, old, CURRENT_KEY, new)
     if _get_remote(cfg, new, CURRENT_KEY) != new:
         raise TokenRotationError("new token verification failed")
-    try:
-        _put_remote(cfg, new, EXPIRES_KEY, expires)
-    except TokenRotationError as e:
-        log.warning(f"could not store remote expiry: {e}")
 
     w["token"] = new
-    w["tokenExpires"] = expires
     _save_local(cfg, path)
-    log.info(f"WIX token rotated, expires {expires}")
+    log.info(f"WIX token rotated, expires {expires.isoformat()}")
 
 
 def ensure_valid_token(today: datetime.date | None = None) -> None:
@@ -158,9 +161,11 @@ def ensure_valid_token(today: datetime.date | None = None) -> None:
             cfg = _load_local(path)
             if os.stat(path).st_mode & 0o077:
                 os.chmod(path, 0o600)
+            if cfg["wixAPI"].pop("tokenExpires", None) is not None:
+                _save_local(cfg, path)  # drop key from the previous scheme
             _sync(cfg, path)
             days = cfg["wixAPI"].get("tokenDuration")
-            if days and _is_expired(cfg["wixAPI"], today):
+            if days and _is_expired(cfg["wixAPI"]["token"], today):
                 _rotate(cfg, path, int(days), today)
     except (TokenRotationError, requests.RequestException, OSError, KeyError) as e:
         log.error(f"WIX token rotation skipped: {e}")
