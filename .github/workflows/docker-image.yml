@@ -9,6 +9,9 @@ on:
   pull_request:
     branches: [ "master" ]
 
+# Only icambristi/cambristiToGoogleSheet publishes the image and deploys (it holds the
+# Docker Hub and SSH secrets); forks and mirrors such as xmayeur/... only build and scan.
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,7 +26,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Login to Docker Hub
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.repository == 'icambristi/cambristiToGoogleSheet'
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
@@ -56,7 +59,7 @@ jobs:
           sarif_file: trivy-results.sarif
 
       - name: Build and push
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.repository == 'icambristi/cambristiToGoogleSheet'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -68,7 +71,7 @@ jobs:
     name: Deploy on remote server
     runs-on: ubuntu-latest
     needs: build
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.repository == 'icambristi/cambristiToGoogleSheet'
     steps:
       - name: Deploy on remote server
         uses: favware/ssh-remote-action@v1
