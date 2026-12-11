@@ -169,3 +169,10 @@ def test_invalid_token_duration_is_not_fatal(vault):
     path = vault({"token": "old", "tokenDuration": "thirty"}, server)
     rot.ensure_valid_token(TODAY)
     assert _load(path)["token"] == "old"
+
+
+def test_current_token_follows_rotation(vault):
+    server = FakeWix(EXPIRED)
+    vault({"token": EXPIRED, "tokenDuration": 30}, server)
+    rot.ensure_valid_token(TODAY)
+    assert rot.current_token() == server.store[rot.CURRENT_KEY]

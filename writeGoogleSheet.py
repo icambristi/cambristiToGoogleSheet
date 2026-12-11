@@ -17,7 +17,7 @@ import requests
 import yaml
 from geopy.geocoders import TomTom
 from getSecrets import get_secret, get_user_pwd
-from wix_token_rotation import ensure_valid_token
+from wix_token_rotation import current_token, ensure_valid_token
 from oauth2client.service_account import ServiceAccountCredentials
 from urllib3.exceptions import InsecureRequestWarning
 
@@ -304,7 +304,7 @@ def upd_members_db_to_google_sheet(gc, geomap=False):
         log('error', 'Member sheet not found')
         return
 
-    _, token = get_user_pwd("cambristiApiToken")
+    token = current_token()
     data = fetch_data(config['cambristi']['members_endpoint'], token)
     if data:
         df = pd.DataFrame(data["items"]).fillna('').astype("string")
@@ -338,7 +338,7 @@ def upd_members_plans_to_google_sheet(gc):
         log('error', 'Plan sheet not found')
         return
 
-    _, token = get_user_pwd("cambristiApiToken")
+    token = current_token()
     data = fetch_data(config['cambristi']['orders_endpoint'], token)
     if data:
         df = pd.DataFrame(data["items"]).fillna('').astype("string")
@@ -479,14 +479,17 @@ def upd_activities_to_google_sheet(gc):
     # create activities summary sheet
     wb = open_workbook(gc, "CambristiActivitySheetId")
     ws = open_worksheet(wb, "Activities")
-    _, token = get_user_pwd("cambristiApiToken")
+    token = current_token()
     all_activities = fetch_data(config['cambristi']['activities_endpoint'], token)
+    members = fetch_data(config['cambristi']['members_endpoint'], token)
+    orders = fetch_data(config['cambristi']['orders_endpoint'], token)
+    if not (all_activities and members and orders):
+        log('error', 'Activities not updated: could not fetch activities, members or orders')
+        return
     df_all_activities = pd.DataFrame(all_activities["items"]).fillna('').astype("string")
 
-    members = fetch_data(config['cambristi']['members_endpoint'], token)
     df_members = pd.DataFrame(members["items"]).fillna('').astype("string")
 
-    orders = fetch_data(config['cambristi']['orders_endpoint'], token)
     df_orders = pd.DataFrame(orders["items"]).fillna('').astype("string")
 
     activities = {"items": []}
@@ -512,11 +515,14 @@ def upd_activities_to_google_sheet(gc):
 
     # Get now the groups and participants
     groups = fetch_data(config['cambristi']['groups_endpoint'], token)
+    all_participants = fetch_data(config['cambristi']['participants_endpoint'], token)
+    if not (groups and all_participants):
+        log('error', 'Activities not updated: could not fetch groups or participants')
+        return
     df_groups = pd.DataFrame(groups["items"]).fillna('').astype("string")
     columns = groups["items"][0].keys()
     df_groups = df_groups[columns]
 
-    all_participants = fetch_data(config['cambristi']['participants_endpoint'], token)
     participants = {"items": []}
 
     # ensure to have all fields populated

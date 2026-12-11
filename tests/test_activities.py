@@ -211,3 +211,31 @@ def test_upd_activities_reuses_existing_worksheet(
     wgs.upd_activities_to_google_sheet(MagicMock())
 
     wb.add_worksheet.assert_not_called()
+
+
+@patch("writeGoogleSheet.update_data")
+@patch("writeGoogleSheet.fetch_data")
+@patch("writeGoogleSheet.open_worksheet")
+@patch("writeGoogleSheet.open_workbook")
+def test_upd_activities_stops_when_fetch_fails(
+    _open_workbook, _open_worksheet, mock_fetch, mock_update_data, fake_config
+):
+    mock_fetch.return_value = None  # e.g. HTTP 400 Not authorized
+    wgs.upd_activities_to_google_sheet(MagicMock())
+    mock_update_data.assert_not_called()
+    assert all(c.args[1] == "tok" for c in mock_fetch.call_args_list)
+
+
+@patch("writeGoogleSheet.update_data")
+@patch("writeGoogleSheet.fetch_data")
+@patch("writeGoogleSheet.open_worksheet")
+@patch("writeGoogleSheet.open_workbook")
+def test_upd_activities_stops_when_participants_fetch_fails(
+    _open_workbook, _open_worksheet, mock_fetch, mock_update_data, fake_config
+):
+    mock_fetch.side_effect = [
+        _all_activities_payload(), _members_payload(), _orders_payload(),
+        _groups_payload(), None,
+    ]
+    wgs.upd_activities_to_google_sheet(MagicMock())
+    assert mock_update_data.call_count == 1  # summary sheet only

@@ -96,6 +96,11 @@ def _apply_in_memory(cfg: dict) -> None:
     getSecrets._config["wixAPI"]["token"] = cfg["wixAPI"]["token"]
 
 
+def current_token() -> str:
+    """The WIX API token in use, after any sync or rotation of this run."""
+    return getSecrets._config["wixAPI"]["token"]
+
+
 def make_token(expires: datetime.date) -> str:
     return f"{expires.isoformat()}.{secrets.token_urlsafe(32)}"
 

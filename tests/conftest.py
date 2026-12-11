@@ -27,3 +27,10 @@ def fake_config(monkeypatch):
     monkeypatch.setattr(writeGoogleSheet, "config", cfg)
     monkeypatch.setattr(writeGoogleSheet, "max_tries", cfg["google"]["max_tries"])
     return cfg
+
+
+@pytest.fixture(autouse=True)
+def fake_wix_token(monkeypatch):
+    """Data endpoints get a fixed token instead of the real vault one."""
+    import writeGoogleSheet
+    monkeypatch.setattr(writeGoogleSheet, "current_token", lambda: "tok")
