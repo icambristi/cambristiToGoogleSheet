@@ -307,7 +307,7 @@ def upd_members_db_to_google_sheet(gc, geomap=False):
     token = current_token()
     data = fetch_data(config['cambristi']['members_endpoint'], token)
     if data:
-        df = pd.DataFrame(data["items"]).fillna('').astype("string")
+        df = pd.DataFrame(data["items"]).astype("string").fillna('')
         df = df[columns]
         update_data(ws, df, "A1")
         if geomap:
@@ -341,7 +341,7 @@ def upd_members_plans_to_google_sheet(gc):
     token = current_token()
     data = fetch_data(config['cambristi']['orders_endpoint'], token)
     if data:
-        df = pd.DataFrame(data["items"]).fillna('').astype("string")
+        df = pd.DataFrame(data["items"]).astype("string").fillna('')
         df = df[columns]
         update_data(ws, df, "A1")
         log('info', 'Plans updated to Google Sheet')
@@ -486,11 +486,11 @@ def upd_activities_to_google_sheet(gc):
     if not (all_activities and members and orders):
         log('error', 'Activities not updated: could not fetch activities, members or orders')
         return
-    df_all_activities = pd.DataFrame(all_activities["items"]).fillna('').astype("string")
+    df_all_activities = pd.DataFrame(all_activities["items"]).astype("string").fillna('')
 
-    df_members = pd.DataFrame(members["items"]).fillna('').astype("string")
+    df_members = pd.DataFrame(members["items"]).astype("string").fillna('')
 
-    df_orders = pd.DataFrame(orders["items"]).fillna('').astype("string")
+    df_orders = pd.DataFrame(orders["items"]).astype("string").fillna('')
 
     activities = {"items": []}
 
@@ -505,7 +505,7 @@ def upd_activities_to_google_sheet(gc):
         activities["items"].append(item2)
 
     # create a dataframe from the list of dictionaries
-    df_activities = pd.DataFrame(activities["items"]).fillna('').astype("string")
+    df_activities = pd.DataFrame(activities["items"]).astype("string").fillna('')
     columns = activities["items"][0].keys()
     df_activities = df_activities[columns]
     current_year = datetime.datetime.now().year
@@ -519,7 +519,7 @@ def upd_activities_to_google_sheet(gc):
     if not (groups and all_participants):
         log('error', 'Activities not updated: could not fetch groups or participants')
         return
-    df_groups = pd.DataFrame(groups["items"]).fillna('').astype("string")
+    df_groups = pd.DataFrame(groups["items"]).astype("string").fillna('')
     columns = groups["items"][0].keys()
     df_groups = df_groups[columns]
 
@@ -547,7 +547,7 @@ def upd_activities_to_google_sheet(gc):
         }
         participants["items"].append(item2)
 
-    df_participants = pd.DataFrame(participants["items"]).fillna('').astype("string")
+    df_participants = pd.DataFrame(participants["items"]).astype("string").fillna('')
     columns = participants["items"][0].keys()
     df_participants = df_participants[columns]
 
