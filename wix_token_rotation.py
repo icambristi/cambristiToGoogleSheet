@@ -2,8 +2,8 @@
 Rotation of the WIX API token stored in vault.yml under wixAPI:token.
 
 Remote layout (WIX secrets, reached through wixAPI:url + wixAPI:uri):
-    dbMemberToken          current token
-    dbMembersToken2        previous token (still accepted by the endpoint)
+    dbMembersToken         current token
+    dbMembersToken2        previous token (endpoint accepts it only to read dbMembersToken)
 
 Token format: "<YYYY-MM-DD>.<random>", the ISO expiry date followed by a dot
 and secrets.token_urlsafe(32) (which never contains a dot). The endpoint
@@ -33,7 +33,7 @@ import getSecrets
 import requests
 import yaml
 
-CURRENT_KEY = "dbMemberToken"
+CURRENT_KEY = "dbMembersToken"
 PREVIOUS_KEY = "dbMembersToken2"
 TIMEOUT = 30
 
