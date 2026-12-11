@@ -13,6 +13,7 @@ WORKDIR ${PROJ_DIR}
 RUN mkdir -p ${PROJ_DIR}/data /root/.config/.vault /root/.ssl
 
 COPY writeGoogleSheet.py  ${PROJ_DIR}
+COPY wix_token_rotation.py  ${PROJ_DIR}
 RUN chmod +x ${PROJ_DIR}/writeGoogleSheet.py
 COPY config.yml  ${PROJ_DIR}
 COPY requirements.txt ${PROJ_DIR}

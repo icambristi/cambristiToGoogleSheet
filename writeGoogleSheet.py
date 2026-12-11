@@ -17,6 +17,7 @@ import requests
 import yaml
 from geopy.geocoders import TomTom
 from getSecrets import get_secret, get_user_pwd
+from wix_token_rotation import ensure_valid_token
 from oauth2client.service_account import ServiceAccountCredentials
 from urllib3.exceptions import InsecureRequestWarning
 
@@ -622,6 +623,7 @@ if __name__ == '__main__':
     if args.test:
         test_mode = True
 
+    ensure_valid_token()  # before any thread reads the WIX token
     gc = gc_login()
     threads = []
     # set the exception hook
@@ -657,3 +659,4 @@ if __name__ == '__main__':
 
     for t in threads:
         t.join()
+

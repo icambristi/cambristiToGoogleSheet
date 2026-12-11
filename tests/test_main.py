@@ -46,6 +46,7 @@ class FakeThread:
 @pytest.fixture
 def main_mocks(monkeypatch, fake_config):
     monkeypatch.setattr(wgs, "gc_login", MagicMock(return_value="fake_gc"))
+    monkeypatch.setattr(wgs, "ensure_valid_token", MagicMock())
     monkeypatch.setattr(wgs.threading, "Thread", FakeThread)
     mocks = {
         "members": MagicMock(),
