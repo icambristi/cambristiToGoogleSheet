@@ -22,7 +22,7 @@ def fake_config(monkeypatch):
             "participants_endpoint": "https://example.test/participants/",
         },
         "geomap": {"index": "/tmp/geomap.html"},
-        "logs": {"days": 7},
+        "logs": {"ndays": 7},
     }
     monkeypatch.setattr(writeGoogleSheet, "config", cfg)
     monkeypatch.setattr(writeGoogleSheet, "max_tries", cfg["google"]["max_tries"])

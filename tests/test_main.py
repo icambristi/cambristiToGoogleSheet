@@ -91,14 +91,14 @@ def test_main_days_flag_overrides_config(monkeypatch, main_mocks):
 
 
 def test_main_days_falls_back_to_config_value(monkeypatch, main_mocks, fake_config):
-    fake_config["logs"]["days"] = 21
+    fake_config["logs"]["ndays"] = 21
     monkeypatch.setattr(sys, "argv", ["writeGoogleSheet.py", "-l"])
     _exec_main_block()
     main_mocks["logs"].assert_called_once_with("fake_gc", 21)
 
 
-def test_main_days_defaults_to_seven_without_config(monkeypatch, main_mocks, fake_config):
+def test_main_days_defaults_to_fifteen_without_config(monkeypatch, main_mocks, fake_config):
     del fake_config["logs"]
     monkeypatch.setattr(sys, "argv", ["writeGoogleSheet.py", "-l"])
     _exec_main_block()
-    main_mocks["logs"].assert_called_once_with("fake_gc", 7)
+    main_mocks["logs"].assert_called_once_with("fake_gc", 15)
